@@ -78,6 +78,8 @@ export const articles = pgTable(
     publishedAt: timestamp('published_at'),
     isFeatured: boolean('is_featured').default(false).notNull(),
     featuredUntil: timestamp('featured_until'),
+    // ★ Phase 6D — ตั้งเวลา publish (lazy publish ใน service)
+    scheduledAt: timestamp('scheduled_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
@@ -86,6 +88,8 @@ export const articles = pgTable(
     statusIdx: index('articles_status_idx').on(table.status),
     publishedIdx: index('articles_published_idx').on(table.publishedAt),
     featuredIdx: index('articles_featured_idx').on(table.isFeatured),
+    // ★ Phase 6D
+    scheduledIdx: index('articles_scheduled_idx').on(table.scheduledAt),
   })
 )
 
@@ -190,10 +194,10 @@ export const refreshTokens = pgTable(
     userId: uuid('user_id')
       .references(() => users.id, { onDelete: 'cascade' })
       .notNull(),
-    tokenHash: text('token_hash').notNull().unique(), // SHA-256 hash ของ refresh token
+    tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at').notNull(),
     revokedAt: timestamp('revoked_at'),
-    replacedBy: uuid('replaced_by'), // token ใหม่ที่ใช้แทน
+    replacedBy: uuid('replaced_by'),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -211,10 +215,10 @@ export const tokenBlacklist = pgTable(
   'token_blacklist',
   {
     id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-    tokenHash: text('token_hash').notNull().unique(), // SHA-256 hash ของ access token
+    tokenHash: text('token_hash').notNull().unique(),
     userId: uuid('user_id').references(() => users.id),
-    expiresAt: timestamp('expires_at').notNull(), // TTL — ลบได้หลังหมดอายุ
-    reason: text('reason'), // 'logout' | 'logout-all' | 'admin'
+    expiresAt: timestamp('expires_at').notNull(),
+    reason: text('reason'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => ({
@@ -230,12 +234,12 @@ export const media = pgTable(
   'media',
   {
     id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-    fileId: text('file_id').notNull().unique(),   // ImageKit fileId
+    fileId: text('file_id').notNull().unique(),
     url: text('url').notNull(),
     thumbnailUrl: text('thumbnail_url'),
     fileName: text('file_name').notNull(),
-    fileType: text('file_type'),                  // 'image/jpeg', 'image/png', ...
-    fileSize: integer('file_size'),               // bytes
+    fileType: text('file_type'),
+    fileSize: integer('file_size'),
     width: integer('width'),
     height: integer('height'),
     altText: text('alt_text'),
