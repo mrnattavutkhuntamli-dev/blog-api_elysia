@@ -5,7 +5,7 @@ export const swaggerPlugin = swagger({
   documentation: {
     info: {
       title: 'Blog API',
-      version: '1.1.0', // ★ bump — เพิ่ม Phase 6D
+      version: '1.2.0', // ★ bump — Phase 6E
       description: [
         'REST API สำหรับระบบ Blog สร้างด้วย **Bun + Elysia + Drizzle ORM + Neon**',
         '',
@@ -19,7 +19,8 @@ export const swaggerPlugin = swagger({
         '- 👤 Users (Profile, Password, Activity Logs)',
         '- 👑 Admin Tools (Users, Comments, Stats, Audit Logs)',
         '- 📊 Analytics & Reports (Dashboard, Graphs, Export)',
-        '- ⚡ Article Enhancements (Related, Popular, Schedule, View Tracking)', // ★ Phase 6D
+        '- ⚡ Article Enhancements (Related, Popular, Schedule, View Tracking)',
+        '- 📡 SEO / Feed (RSS, Sitemap, Google News Sitemap)', // ★ Phase 6E
         '',
         '## Authentication',
         'ใช้ header: `Authorization: Bearer <accessToken>`',
@@ -47,6 +48,16 @@ export const swaggerPlugin = swagger({
         '- `PATCH /articles/:slug/schedule` — ตั้งเวลา publish (lazy publish)',
         '- `DELETE /articles/:slug/schedule` — ล้างเวลา schedule',
         '- `POST /articles/:slug/view` — บันทึก view แยก (explicit)',
+        '',
+        '## SEO / Feed (Phase 6E)', // ★ Phase 6E
+        '- `GET /feed.xml` — RSS 2.0 Feed (20 latest published articles)',
+        '- `GET /sitemap.xml` — Sitemap (homepage + published articles + categories)',
+        '- `GET /news-sitemap.xml` — Google News Sitemap (published ใน 48 ชม.)',
+        '',
+        '**Feed Features:**',
+        '- XML escape (กัน injection)',
+        '- `Cache-Control: public, max-age=300` (5 นาที)',
+        '- ใช้ `BASE_URL` จาก env (fallback `http://localhost:3000`)',
       ].join('\n'),
       contact: {
         name: 'Blog API Support',
@@ -79,7 +90,7 @@ export const swaggerPlugin = swagger({
       {
         name: 'Articles',
         description:
-          '📝 Article CRUD, publish/unpublish, featured carousel, cover images, related, popular, schedule, view tracking', // ★ อัปเดต
+          '📝 Article CRUD, publish/unpublish, featured carousel, cover images, related, popular, schedule, view tracking',
       },
       {
         name: 'Comments',
@@ -109,7 +120,8 @@ export const swaggerPlugin = swagger({
       },
       {
         name: 'System',
-        description: '⚙️ Health check, Swagger docs',
+        description:
+          '⚙️ Health check, Swagger docs, SEO feeds (RSS, Sitemap, News Sitemap)', // ★ อัปเดต
       },
     ],
     components: {

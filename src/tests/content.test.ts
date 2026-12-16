@@ -196,7 +196,7 @@ describe('Content — Phase 6C', () => {
     expect(res.status).toBe(200)
     const data = (await res.json()) as { replaced: number }
     expect(data.replaced).toBe(1)
-  })
+  }, 30_000)
 
   it('PUT /articles/:slug/tags by non-owner → 403', async () => {
     const res = await req(

@@ -20,7 +20,7 @@ import { mediaRoutes } from './routes/media.routes'
 import { adminRoutes } from './routes/admin.routes'
 import { analyticsRoutes } from './routes/analytics.routes'
 import { userRoutes } from './routes/user.routes'
-
+import { feedRoutes } from './routes/feed.routes'   // ★ Phase 6E — เพิ่ม
 const isProd = process.env.NODE_ENV === 'production'
 
 export const app = new Elysia()
@@ -70,7 +70,7 @@ export const app = new Elysia()
   .use(mediaRoutes)
   .use(adminRoutes)
   .use(analyticsRoutes)
-
+  .use(feedRoutes)   
 if (import.meta.main) {
   const port = Number(process.env.PORT) || 3000
   app.listen(port)
