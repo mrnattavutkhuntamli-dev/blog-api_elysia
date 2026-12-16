@@ -157,4 +157,18 @@ export const articleService = {
     }
     return articleRepository.publish(article.id)
   },
+
+  async unpublishBySlug(slug: string, userId: string) {
+    const article = await articleRepository.findBySlugAnyStatus(slug)
+    if (!article) {
+      throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
+    }
+    if (article.authorId !== userId) {
+      throw new ArticleError('FORBIDDEN', 'You can only unpublish your own articles')
+    }
+    if (article.status !== 'published') {
+      throw new AppError('NOT_PUBLISHED', 409, 'Article is not published')
+    }
+    return articleRepository.update(article.id, { status: 'draft' } as any)
+  },
 }

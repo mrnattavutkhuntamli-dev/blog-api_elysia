@@ -11,11 +11,11 @@ export const swaggerPlugin = swagger({
         '',
         '## ฟีเจอร์หลัก',
         '- 🔐 Authentication (JWT + Refresh Token + Logout)',
-        '- 📝 Articles (CRUD, Publish, Featured, Cover Image via ImageKit)',
+        '- 📝 Articles (CRUD, Publish/Unpublish, Featured, Cover Image via ImageKit)',
         '- 💬 Comments (Nested, Moderation)',
-        '- 🏷️ Tags & Categories (M:N, Hierarchy)',
+        '- 🏷️ Tags & Categories (M:N, Hierarchy, Admin CRUD)',
         '- 🔍 Search & Filter',
-        '- 🖼️ Media (ImageKit upload auth)',
+        '- 🖼️ Media (ImageKit upload auth + list + delete)',
         '- 👤 Users (Profile, Password, Activity Logs)',
         '- 👑 Admin Tools (Users, Comments, Stats, Audit Logs)',
         '- 📊 Analytics & Reports (Dashboard, Graphs, Export)',
@@ -69,7 +69,8 @@ export const swaggerPlugin = swagger({
       },
       {
         name: 'Articles',
-        description: '📝 Article CRUD, publishing, featured carousel, cover images',
+        description:
+          '📝 Article CRUD, publish/unpublish, featured carousel, cover images',
       },
       {
         name: 'Comments',
@@ -77,7 +78,8 @@ export const swaggerPlugin = swagger({
       },
       {
         name: 'Tags',
-        description: '🏷️ Article tags (M:N relationship)',
+        description:
+          '🏷️ Article tags (M:N) — list, create, attach, detach, replace, admin update/delete',
       },
       {
         name: 'Categories',
@@ -85,7 +87,8 @@ export const swaggerPlugin = swagger({
       },
       {
         name: 'Media',
-        description: '🖼️ ImageKit upload authentication (client-side upload)',
+        description:
+          '🖼️ ImageKit upload auth + media library (list, delete)',
       },
       {
         name: 'Admin',

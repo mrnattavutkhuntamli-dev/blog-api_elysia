@@ -91,4 +91,28 @@ export const tagRepository = {
       .where(eq(tags.slug, slug))
     return rows.map((r) => r.articleId)
   },
+
+    async update(id: string, data: { name?: string; slug?: string }) {
+    const [row] = await db
+      .update(tags)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(tags.id, id))
+      .returning()
+    return row ?? null
+  },
+
+  async delete(id: string) {
+    await db.delete(tags).where(eq(tags.id, id))
+  },
+
+  /** replace tags ทั้งหมดของ article */
+  async replaceArticleTags(articleId: string, tagIds: string[]) {
+    // 1. ลบทั้งหมดก่อน
+    await db.delete(articleTags).where(eq(articleTags.articleId, articleId))
+    // 2. insert ใหม่
+    if (tagIds.length > 0) {
+      const values = tagIds.map((tagId) => ({ articleId, tagId }))
+      await db.insert(articleTags).values(values).onConflictDoNothing()
+    }
+  },
 }

@@ -251,6 +251,7 @@ export const articleRepository = {
       thumbnailUrl?: string
       isFeatured?: boolean
       featuredUntil?: Date | null
+      status?: 'draft' | 'published' | 'archived'    // ★ เพิ่ม
     }
   ) {
     const [row] = await db

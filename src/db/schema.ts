@@ -223,7 +223,33 @@ export const tokenBlacklist = pgTable(
   })
 )
 
-
+// ------------------------------
+//  11. Media Table
+// ------------------------------
+export const media = pgTable(
+  'media',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    fileId: text('file_id').notNull().unique(),   // ImageKit fileId
+    url: text('url').notNull(),
+    thumbnailUrl: text('thumbnail_url'),
+    fileName: text('file_name').notNull(),
+    fileType: text('file_type'),                  // 'image/jpeg', 'image/png', ...
+    fileSize: integer('file_size'),               // bytes
+    width: integer('width'),
+    height: integer('height'),
+    altText: text('alt_text'),
+    caption: text('caption'),
+    credit: text('credit'),
+    uploadedBy: uuid('uploaded_by').references(() => users.id),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    uploadedByIdx: index('media_uploaded_by_idx').on(table.uploadedBy),
+    createdIdx: index('media_created_idx').on(table.createdAt),
+    fileIdIdx: index('media_file_id_idx').on(table.fileId),
+  })
+)
 
 // ------------------------------
 //  Relations
@@ -299,7 +325,9 @@ export const tokenBlacklistRelations = relations(tokenBlacklist, ({ one }) => ({
   user: one(users, { fields: [tokenBlacklist.userId], references: [users.id] }),
 }))
 
-
+export const mediaRelations = relations(media, ({ one }) => ({
+  uploader: one(users, { fields: [media.uploadedBy], references: [users.id] }),
+}))
 
 // ------------------------------
 //  Types
@@ -318,3 +346,5 @@ export type NewAuditLog = typeof auditLogs.$inferInsert
 export type RefreshToken = typeof refreshTokens.$inferSelect
 export type NewRefreshToken = typeof refreshTokens.$inferInsert
 export type TokenBlacklist = typeof tokenBlacklist.$inferSelect
+export type Media = typeof media.$inferSelect
+export type NewMedia = typeof media.$inferInsert

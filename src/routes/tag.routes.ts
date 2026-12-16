@@ -1,28 +1,65 @@
 import { Elysia, t } from 'elysia'
 import { authPlugin, requireAuth } from '../plugins/auth'
+import { requireRole } from '../plugins/require-role'
 import {
   createTagBodySchema,
   attachTagsBodySchema,
 } from '../schemas/tag.schema'
 import { tagService } from '../services/tag.service'
 
-const articleSlugTagParamSchema = t.Object({
+const slugOnlyParamSchema = t.Object({
+  slug: t.String({ minLength: 1 }),
+})
+
+const slugAndTagIdParamSchema = t.Object({
   slug: t.String({ minLength: 1 }),
   tagId: t.String({ format: 'uuid' }),
+})
+
+const tagIdParamSchema = t.Object({
+  id: t.String({ format: 'uuid' }),
 })
 
 export const tagRoutes = new Elysia({ prefix: '/tags' })
   .use(authPlugin)
   .get('/', async () => ({ tags: await tagService.listAll() }))
   .group('', (app) =>
-    app.use(requireAuth).post(
-      '/',
-      async ({ body, status }) => {
-        const tag = await tagService.create(body)
-        return status(201, { tag })
-      },
-      { body: createTagBodySchema }
-    )
+    app
+      .use(requireAuth)
+      .post(
+        '/',
+        async ({ body, status }) => {
+          const tag = await tagService.create(body)
+          return status(201, { tag })
+        },
+        { body: createTagBodySchema }
+      )
+  )
+  // ★ admin only: update + delete
+  .group('', (app) =>
+    app
+      .use(requireRole('admin'))
+      .patch(
+        '/:id',
+        async ({ params, body }) => {
+          const tag = await tagService.update(params.id, body)
+          return { tag }
+        },
+        {
+          params: tagIdParamSchema,
+          body: t.Object({
+            name: t.Optional(t.String({ minLength: 1, maxLength: 50 })),
+            slug: t.Optional(t.String({ minLength: 1, maxLength: 50 })),
+          }),
+        }
+      )
+      .delete(
+        '/:id',
+        async ({ params }) => {
+          return tagService.delete(params.id)
+        },
+        { params: tagIdParamSchema }
+      )
   )
 
 export const articleTagRoutes = new Elysia({ prefix: '/articles' })
@@ -30,7 +67,6 @@ export const articleTagRoutes = new Elysia({ prefix: '/articles' })
   .group('', (app) =>
     app
       .use(requireAuth)
-      // ★ ใช้ :slug แทน :id — กัน collision กับ /articles/:slug
       .post(
         '/:slug/tags',
         async ({ params, body, user }) => {
@@ -42,9 +78,7 @@ export const articleTagRoutes = new Elysia({ prefix: '/articles' })
           return { attached: result.length }
         },
         {
-          params: articleSlugTagParamSchema.pick
-            ? t.Object({ slug: t.String({ minLength: 1 }) })
-            : t.Object({ slug: t.String({ minLength: 1 }) }),
+          params: slugOnlyParamSchema,
           body: attachTagsBodySchema,
         }
       )
@@ -57,6 +91,21 @@ export const articleTagRoutes = new Elysia({ prefix: '/articles' })
             params.tagId
           )
         },
-        { params: articleSlugTagParamSchema }
+        { params: slugAndTagIdParamSchema }
+      )
+      // ★ PUT — replace tags ทั้งหมด
+      .put(
+        '/:slug/tags',
+        async ({ params, body, user }) => {
+          return tagService.replaceArticleTags(
+            params.slug,
+            user!.sub,
+            body.tagIds
+          )
+        },
+        {
+          params: slugOnlyParamSchema,
+          body: attachTagsBodySchema,
+        }
       )
   )

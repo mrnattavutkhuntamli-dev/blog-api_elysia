@@ -82,4 +82,15 @@ export const articleRoutes = new Elysia({ prefix: '/articles' })
         },
         { params: slugParamSchema }
       )
+      .patch(
+        '/:slug/unpublish',
+        async ({ params, user }) => {
+          const article = await articleService.unpublishBySlug(
+            params.slug,
+            user!.sub
+          )
+          return { article }
+        },
+        { params: slugParamSchema }
+      )
   )
