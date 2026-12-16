@@ -5,7 +5,7 @@ export const swaggerPlugin = swagger({
   documentation: {
     info: {
       title: 'Blog API',
-      version: '1.0.0',
+      version: '1.1.0', // ★ bump — เพิ่ม Phase 6D
       description: [
         'REST API สำหรับระบบ Blog สร้างด้วย **Bun + Elysia + Drizzle ORM + Neon**',
         '',
@@ -19,6 +19,7 @@ export const swaggerPlugin = swagger({
         '- 👤 Users (Profile, Password, Activity Logs)',
         '- 👑 Admin Tools (Users, Comments, Stats, Audit Logs)',
         '- 📊 Analytics & Reports (Dashboard, Graphs, Export)',
+        '- ⚡ Article Enhancements (Related, Popular, Schedule, View Tracking)', // ★ Phase 6D
         '',
         '## Authentication',
         'ใช้ header: `Authorization: Bearer <accessToken>`',
@@ -38,6 +39,14 @@ export const swaggerPlugin = swagger({
         '3. เมื่อหมดอายุ → `POST /auth/refresh` → ได้ token ใหม่ (rotate)',
         '4. `POST /auth/logout` → revoke refresh + blacklist access',
         '5. `POST /auth/logout-all` → revoke ทุก refresh token ของ user',
+        '',
+        '## Article Enhancements (Phase 6D)',
+        '- `GET /articles/:slug` — เพิ่ม `commentCount` (นับเฉพาะ non-hidden)',
+        '- `GET /articles/:slug/related` — บทความที่เกี่ยวข้อง (tag ร่วม + category, limit 5)',
+        '- `GET /articles/popular?range=7d|30d|all` — บทความยอดนิยม',
+        '- `PATCH /articles/:slug/schedule` — ตั้งเวลา publish (lazy publish)',
+        '- `DELETE /articles/:slug/schedule` — ล้างเวลา schedule',
+        '- `POST /articles/:slug/view` — บันทึก view แยก (explicit)',
       ].join('\n'),
       contact: {
         name: 'Blog API Support',
@@ -70,7 +79,7 @@ export const swaggerPlugin = swagger({
       {
         name: 'Articles',
         description:
-          '📝 Article CRUD, publish/unpublish, featured carousel, cover images',
+          '📝 Article CRUD, publish/unpublish, featured carousel, cover images, related, popular, schedule, view tracking', // ★ อัปเดต
       },
       {
         name: 'Comments',

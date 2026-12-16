@@ -49,6 +49,21 @@ export const slugParamSchema = t.Object({
   slug: t.String({ minLength: 1 }),
 })
 
+export const relatedQuerySchema = t.Object({
+  limit: t.Optional(t.String()),
+})
+
+
+export const popularQuerySchema = t.Object({
+  range: t.Optional(t.String()), // '7d' | '30d' | 'all'
+  limit: t.Optional(t.String()),
+})
+
+export const scheduleBodySchema = t.Object({
+  publishAt: t.String({ format: 'date-time' }),
+})
+
+
 export type CreateArticleBody = {
   title: string
   content: string
@@ -88,4 +103,17 @@ export type ListArticlesQuery = {
 export type FeaturedQuery = {
   limit?: string
   category?: string
+}
+
+export type RelatedQuery = {
+  limit?: string
+}
+
+export type PopularQuery = {
+  range?: string
+  limit?: string
+}
+
+export type ScheduleBody = {
+  publishAt: string
 }
