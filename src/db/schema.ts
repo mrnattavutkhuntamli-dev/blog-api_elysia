@@ -1,14 +1,3 @@
-
-// ------------------------------
-//  list of tables
-//  1. Users Table
-//  2. CATEGORIES Table
-//  3. Tags Table
-//  4. Articles Table
-//  5. ARTICLE TAGS (M:N)
-//  6. Comments Table
-//  7. ARTICLE VIEWS
-// ------------------------------
 import {
   pgTable,
   uuid,
@@ -25,6 +14,7 @@ import { sql, relations } from 'drizzle-orm'
 
 export const roleEnum = pgEnum('role', ['reader', 'author', 'admin'])
 export const statusEnum = pgEnum('article_status', ['draft', 'published', 'archived'])
+export const userStatusEnum = pgEnum('user_status', ['active', 'banned', 'deleted'])
 
 // ------------------------------
 //  1. Users Table
@@ -35,12 +25,14 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   name: text('name').notNull(),
   role: roleEnum('role').default('reader').notNull(),
+  status: userStatusEnum('status').default('active').notNull(),
+  avatarUrl: text('avatar_url'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })
 
 // ------------------------------
-//  2. Categories Table (รองรับลำดับชั้น)
+//  2. Categories Table
 // ------------------------------
 export const categories = pgTable('categories', {
   id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
@@ -71,10 +63,10 @@ export const articles = pgTable(
   'articles',
   {
     id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
-    coverImageUrl: text('cover_image_url'),        // URL ภาพปก
-    coverImageAlt: text('cover_image_alt'),        // ข้อความ alt
-    coverImageCredit: text('cover_image_credit'),  // เครดิตภาพ
-    thumbnailUrl: text('thumbnail_url'),           // URL ภาพขนาดย่อ
+    coverImageUrl: text('cover_image_url'),
+    coverImageAlt: text('cover_image_alt'),
+    coverImageCredit: text('cover_image_credit'),
+    thumbnailUrl: text('thumbnail_url'),
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
     content: text('content').notNull(),
@@ -90,7 +82,6 @@ export const articles = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
-    // ✅ ใช้ object + comma + return ครบทุก index
     categoryIdx: index('articles_category_id_idx').on(table.categoryId),
     statusIdx: index('articles_status_idx').on(table.status),
     publishedIdx: index('articles_published_idx').on(table.publishedAt),
@@ -138,7 +129,7 @@ export const comments = pgTable(
 )
 
 // ------------------------------
-//  7. Article Views (LOG — รองรับ anonymous)
+//  7. Article Views (LOG)
 // ------------------------------
 export const articleViews = pgTable(
   'article_views',
@@ -147,10 +138,10 @@ export const articleViews = pgTable(
     articleId: uuid('article_id')
       .references(() => articles.id, { onDelete: 'cascade' })
       .notNull(),
-    userId: uuid('user_id').references(() => users.id), // null ได้ = anonymous
+    userId: uuid('user_id').references(() => users.id),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
-    deviceType: text('device_type'), // mobile | tablet | desktop | bot | unknown
+    deviceType: text('device_type'),
     browser: text('browser'),
     os: text('os'),
     referrer: text('referrer'),
@@ -166,12 +157,37 @@ export const articleViews = pgTable(
 )
 
 // ------------------------------
+//  8. Audit Logs Table
+// ------------------------------
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid('user_id').references(() => users.id),
+    action: text('action').notNull(),
+    resourceType: text('resource_type').notNull(),
+    resourceId: uuid('resource_id'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdx: index('audit_logs_user_idx').on(table.userId),
+    actionIdx: index('audit_logs_action_idx').on(table.action),
+    resourceIdx: index('audit_logs_resource_idx').on(table.resourceType, table.resourceId),
+    createdIdx: index('audit_logs_created_idx').on(table.createdAt),
+  })
+)
+
+// ------------------------------
 //  Relations
 // ------------------------------
 export const usersRelations = relations(users, ({ many }) => ({
   articles: many(articles),
   comments: many(comments),
   views: many(articleViews),
+  auditLogs: many(auditLogs),
 }))
 
 export const categoriesRelations = relations(categories, ({ one, many }) => ({
@@ -223,6 +239,13 @@ export const articleViewsRelations = relations(articleViews, ({ one }) => ({
   user: one(users, { fields: [articleViews.userId], references: [users.id] }),
 }))
 
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  user: one(users, {
+    fields: [auditLogs.userId],
+    references: [users.id],
+  }),
+}))
+
 // ------------------------------
 //  Types
 // ------------------------------
@@ -235,3 +258,5 @@ export type Tag = typeof tags.$inferSelect
 export type Category = typeof categories.$inferSelect
 export type ArticleView = typeof articleViews.$inferSelect
 export type NewArticleView = typeof articleViews.$inferInsert
+export type AuditLog = typeof auditLogs.$inferSelect
+export type NewAuditLog = typeof auditLogs.$inferInsert

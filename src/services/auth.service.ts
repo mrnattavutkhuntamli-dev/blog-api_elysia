@@ -29,8 +29,11 @@ export type LoginResult = {
 export const authService = {
   async register(input: RegisterBody): Promise<SafeUser> {
     const email = input.email.toLowerCase()
+
     const existing = await userRepository.findIdByEmail(email)
-    if (existing) throw new AuthError('EMAIL_TAKEN', 'Email already exists')
+    if (existing) {
+      throw new AuthError('EMAIL_TAKEN', 'Email already exists')
+    }
 
     const passwordHash = await Bun.password.hash(input.password, {
       algorithm: 'bcrypt',
@@ -46,11 +49,16 @@ export const authService = {
 
   async login(input: LoginBody): Promise<LoginResult> {
     const email = input.email.toLowerCase()
+
     const user = await userRepository.findByEmail(email)
-    if (!user) throw new AuthError('INVALID_CREDENTIALS', 'Invalid credentials')
+    if (!user) {
+      throw new AuthError('INVALID_CREDENTIALS', 'Invalid credentials')
+    }
 
     const ok = await Bun.password.verify(input.password, user.passwordHash)
-    if (!ok) throw new AuthError('INVALID_CREDENTIALS', 'Invalid credentials')
+    if (!ok) {
+      throw new AuthError('INVALID_CREDENTIALS', 'Invalid credentials')
+    }
 
     return {
       user: {
@@ -58,6 +66,8 @@ export const authService = {
         email: user.email,
         name: user.name,
         role: user.role,
+        status: user.status,
+        avatarUrl: user.avatarUrl,
         createdAt: user.createdAt,
       },
       payloadForJwt: {
@@ -71,7 +81,9 @@ export const authService = {
 
   async getProfile(userId: string): Promise<SafeUser> {
     const row = await userRepository.findSafeById(userId)
-    if (!row) throw new AuthError('USER_NOT_FOUND', 'User not found')
+    if (!row) {
+      throw new AuthError('USER_NOT_FOUND', 'User not found')
+    }
     return row
   },
 }

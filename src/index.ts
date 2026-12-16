@@ -17,6 +17,8 @@ import {
 import { tagRoutes, articleTagRoutes } from './routes/tag.routes'
 import { categoryRoutes } from './routes/category.routes'
 import { mediaRoutes } from './routes/media.routes'
+import { adminRoutes } from './routes/admin.routes'
+import { analyticsRoutes } from './routes/analytics.routes'
 
 const isProd = process.env.NODE_ENV === 'production'
 
@@ -64,7 +66,8 @@ export const app = new Elysia()
   .use(articleTagRoutes)
   .use(categoryRoutes)
   .use(mediaRoutes)
-
+  .use(adminRoutes)
+  .use(analyticsRoutes)
 if (import.meta.main) {
   const port = Number(process.env.PORT) || 3000
   app.listen(port)
