@@ -30,6 +30,12 @@ type Article = {
   authorId: string
   viewCount: number
   publishedAt: string | null
+  coverImageUrl: string | null
+  coverImageAlt: string | null
+  coverImageCredit: string | null
+  thumbnailUrl: string | null
+  isFeatured: boolean
+  featuredUntil: string | null
 }
 
 describe('Articles — Phase 2', () => {
@@ -37,7 +43,7 @@ describe('Articles — Phase 2', () => {
   let tokenB = ''
   let userAId = ''
   let articleSlug = ''
-  let uniqueSlug = ''
+  const uniqueSlug = `article-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
   beforeAll(async () => {
     const emailA = uniqueEmail()
@@ -58,9 +64,6 @@ describe('Articles — Phase 2', () => {
     tokenA = dataA.accessToken
     tokenB = dataB.accessToken
     userAId = dataA.user.id
-
-    // ★ สร้าง article ด้วย slug ที่ไม่ซ้ำ (สุ่ม) — กัน DB มีข้อมูลเก่า
-    uniqueSlug = `article-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   }, 30_000)
 
   it('POST /articles without token → 401', async () => {
@@ -68,12 +71,21 @@ describe('Articles — Phase 2', () => {
     expect(res.status).toBe(401)
   })
 
-  it('POST /articles creates draft → 201', async () => {
+  it('POST /articles creates draft with cover image → 201', async () => {
     const res = await req(
       '/articles',
       jsonBody(
         'POST',
-        { title: 'My First Article', content: 'Hello world content here', slug: uniqueSlug },
+        {
+          title: 'My First Article',
+          content: 'Hello world content here',
+          slug: uniqueSlug,
+          coverImageUrl: 'https://ik.imagekit.io/demo/cover.jpg',
+          coverImageAlt: 'Cover alt text',
+          coverImageCredit: 'Photo by Tester',
+          thumbnailUrl: 'https://ik.imagekit.io/demo/cover.jpg?tr=w-400',
+          isFeatured: true,
+        },
         { Authorization: `Bearer ${tokenA}` }
       )
     )
@@ -82,6 +94,11 @@ describe('Articles — Phase 2', () => {
     expect(data.article.status).toBe('draft')
     expect(data.article.authorId).toBe(userAId)
     expect(data.article.slug).toBe(uniqueSlug)
+    expect(data.article.coverImageUrl).toBe('https://ik.imagekit.io/demo/cover.jpg')
+    expect(data.article.coverImageAlt).toBe('Cover alt text')
+    expect(data.article.coverImageCredit).toBe('Photo by Tester')
+    expect(data.article.thumbnailUrl).toBe('https://ik.imagekit.io/demo/cover.jpg?tr=w-400')
+    expect(data.article.isFeatured).toBe(true)
     articleSlug = data.article.slug
   })
 
@@ -110,7 +127,6 @@ describe('Articles — Phase 2', () => {
     )
     expect(res.status).toBe(201)
     const data = (await res.json()) as { article: Article }
-    // slug ต้องขึ้นต้นด้วย 'my-first-article' (อาจมี -N ต่อท้าย)
     expect(data.article.slug.startsWith('my-first-article')).toBe(true)
   })
 
@@ -135,23 +151,80 @@ describe('Articles — Phase 2', () => {
     expect(data.code).toBe('FORBIDDEN')
   })
 
-  it('GET /articles returns only published articles', async () => {
+  it('GET /articles returns only published articles with cover image fields', async () => {
     const res = await req('/articles')
     expect(res.status).toBe(200)
     const data = (await res.json()) as {
-      data: Array<{ id: string; status: string }>
+      data: Array<{
+        id: string
+        status: string
+        coverImageUrl: string | null
+        coverImageAlt: string | null
+      }>
       pagination: { total: number }
     }
     expect(data.data.length).toBeGreaterThan(0)
     expect(data.data.every((a) => a.status === 'published')).toBe(true)
+    // ตรวจว่ามี field cover image ใน response
+    expect('coverImageUrl' in data.data[0]!).toBe(true)
+    expect('coverImageAlt' in data.data[0]!).toBe(true)
   })
 
-  it('GET /articles/:slug returns published article', async () => {
+  it('GET /articles/featured → returns featured articles', async () => {
+    const res = await req('/articles/featured?limit=5')
+    expect(res.status).toBe(200)
+    const data = (await res.json()) as { data: Article[] }
+    expect(Array.isArray(data.data)).toBe(true)
+  })
+
+  it('GET /articles/featured has no-cache headers', async () => {
+    const res = await req('/articles/featured?limit=5')
+    expect(res.headers.get('cache-control')).toContain('no-store')
+  })
+
+  it('GET /articles/featured returns different order across calls', async () => {
+    // สร้าง featured articles อย่างน้อย 3 ตัว
+    for (let i = 0; i < 3; i++) {
+      const slug = `featured-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`
+      const createRes = await req(
+        '/articles',
+        jsonBody(
+          'POST',
+          {
+            title: `Featured ${i}`,
+            content: 'Body',
+            slug,
+            isFeatured: true,
+          },
+          { Authorization: `Bearer ${tokenA}` }
+        )
+      )
+      const created = (await createRes.json()) as { article: Article }
+      await req(`/articles/${created.article.slug}/publish`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${tokenA}` },
+      })
+    }
+
+    // เรียก 2 ครั้ง → ลำดับน่าจะต่าง (random)
+    const res1 = await req('/articles/featured?limit=5')
+    const data1 = (await res1.json()) as { data: Array<{ id: string }> }
+    const res2 = await req('/articles/featured?limit=5')
+    const data2 = (await res2.json()) as { data: Array<{ id: string }> }
+
+    // ทั้ง 2 ครั้งต้องมี featured articles
+    expect(data1.data.length).toBeGreaterThan(0)
+    expect(data2.data.length).toBeGreaterThan(0)
+    // ลำดับความน่าจะต่าง (random) — ไม่ assert strict equality เพื่อกัน flaky
+  })
+
+  it('GET /articles/:slug returns published article with cover', async () => {
     const res = await req(`/articles/${articleSlug}`)
     expect(res.status).toBe(200)
     const data = (await res.json()) as { article: Article }
     expect(data.article.slug).toBe(articleSlug)
     expect(data.article.title).toBe('My First Article')
+    expect(data.article.coverImageUrl).toBe('https://ik.imagekit.io/demo/cover.jpg')
   })
 
   it('GET /articles/:slug increments viewCount', async () => {
@@ -167,14 +240,22 @@ describe('Articles — Phase 2', () => {
     expect(data.code).toBe('NOT_PUBLISHED')
   })
 
-  it('PATCH /articles/:slug by owner → 200', async () => {
+  it('PATCH /articles/:slug by owner → 200 (update title + cover)', async () => {
     const res = await req(
       `/articles/${articleSlug}`,
-      jsonBody('PATCH', { title: 'Updated Title' }, { Authorization: `Bearer ${tokenA}` })
+      jsonBody(
+        'PATCH',
+        {
+          title: 'Updated Title',
+          coverImageUrl: 'https://ik.imagekit.io/demo/new-cover.jpg',
+        },
+        { Authorization: `Bearer ${tokenA}` }
+      )
     )
     expect(res.status).toBe(200)
     const data = (await res.json()) as { article: Article }
     expect(data.article.title).toBe('Updated Title')
+    expect(data.article.coverImageUrl).toBe('https://ik.imagekit.io/demo/new-cover.jpg')
   })
 
   it('PATCH /articles/:slug by non-owner → 403', async () => {

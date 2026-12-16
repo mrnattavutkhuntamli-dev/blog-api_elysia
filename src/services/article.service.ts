@@ -3,6 +3,7 @@ import type {
   CreateArticleBody,
   UpdateArticleBody,
   ListArticlesQuery,
+  FeaturedQuery,
 } from '../schemas/article.schema'
 import { articleRepository } from '../repositories/article.repository'
 import { tagRepository } from '../repositories/tag.repository'
@@ -11,11 +12,7 @@ import { uniqueSlug } from '../utils/slugify'
 
 export class ArticleError extends AppError {
   constructor(
-    code:
-      | 'ARTICLE_NOT_FOUND'
-      | 'SLUG_TAKEN'
-      | 'FORBIDDEN'
-      | 'NOT_PUBLISHED',
+    code: 'ARTICLE_NOT_FOUND' | 'SLUG_TAKEN' | 'FORBIDDEN' | 'NOT_PUBLISHED',
     message: string
   ) {
     const statusMap = {
@@ -38,10 +35,7 @@ export const articleService = {
     if (query.tag) {
       const ids = await tagRepository.findArticleIdsByTagSlug(query.tag)
       if (ids.length === 0) {
-        return {
-          data: [],
-          pagination: { page, limit, total: 0, totalPages: 0 },
-        }
+        return { data: [], pagination: { page, limit, total: 0, totalPages: 0 } }
       }
       articleIdsByTag = new Set(ids)
     }
@@ -50,10 +44,7 @@ export const articleService = {
     if (query.category) {
       const cat = await categoryRepository.findBySlug(query.category)
       if (!cat) {
-        return {
-          data: [],
-          pagination: { page, limit, total: 0, totalPages: 0 },
-        }
+        return { data: [], pagination: { page, limit, total: 0, totalPages: 0 } }
       }
       categoryId = cat.id
     }
@@ -77,28 +68,33 @@ export const articleService = {
     if (articleIdsByTag) {
       total = rawItems.filter((a) => articleIdsByTag!.has(a.id)).length
     } else {
-      total = await articleRepository.countPublished({
-        authorId: query.author,
-        categoryId,
-      })
+      total = await articleRepository.countPublished({ authorId: query.author, categoryId })
     }
 
     return {
       data: items,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     }
+  },
+
+  /**
+   * ★ Featured random — สุ่มข่าวแนะนำ
+   */
+  async listFeatured(query: FeaturedQuery) {
+    const limit = Math.min(20, Math.max(1, Number(query.limit) || 5))
+    let categoryId: string | undefined
+    if (query.category) {
+      const cat = await categoryRepository.findBySlug(query.category)
+      if (!cat) return { data: [] }
+      categoryId = cat.id
+    }
+    const items = await articleRepository.listFeaturedRandom({ limit, categoryId })
+    return { data: items }
   },
 
   async getPublishedBySlug(slug: string) {
     const article = await articleRepository.findPublishedBySlug(slug)
-    if (!article) {
-      throw new ArticleError('NOT_PUBLISHED', 'Article not found')
-    }
+    if (!article) throw new ArticleError('NOT_PUBLISHED', 'Article not found')
     return article
   },
 
@@ -120,42 +116,42 @@ export const articleService = {
       slug,
       authorId: userId,
       categoryId: input.categoryId,
+      coverImageUrl: input.coverImageUrl,
+      coverImageAlt: input.coverImageAlt,
+      coverImageCredit: input.coverImageCredit,
+      thumbnailUrl: input.thumbnailUrl,
+      isFeatured: input.isFeatured,
+      featuredUntil: input.featuredUntil ? new Date(input.featuredUntil) : undefined,
     })
   },
 
-  /** ★ update by slug */
   async updateBySlug(slug: string, userId: string, input: UpdateArticleBody) {
     const article = await articleRepository.findBySlugAnyStatus(slug)
-    if (!article) {
-      throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
-    }
-    if (article.authorId !== userId) {
-      throw new ArticleError('FORBIDDEN', 'You can only edit your own articles')
-    }
-    return articleRepository.update(article.id, input)
+    if (!article) throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
+    if (article.authorId !== userId) throw new ArticleError('FORBIDDEN', 'You can only edit your own articles')
+
+    return articleRepository.update(article.id, {
+      ...input,
+      featuredUntil:
+        input.featuredUntil === undefined
+          ? undefined
+          : input.featuredUntil === null
+            ? null
+            : new Date(input.featuredUntil),
+    })
   },
 
-  /** ★ archive by slug */
   async archiveBySlug(slug: string, userId: string) {
     const article = await articleRepository.findBySlugAnyStatus(slug)
-    if (!article) {
-      throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
-    }
-    if (article.authorId !== userId) {
-      throw new ArticleError('FORBIDDEN', 'You can only delete your own articles')
-    }
+    if (!article) throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
+    if (article.authorId !== userId) throw new ArticleError('FORBIDDEN', 'You can only delete your own articles')
     return articleRepository.archive(article.id)
   },
 
-  /** ★ publish by slug */
   async publishBySlug(slug: string, userId: string) {
     const article = await articleRepository.findBySlugAnyStatus(slug)
-    if (!article) {
-      throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
-    }
-    if (article.authorId !== userId) {
-      throw new ArticleError('FORBIDDEN', 'You can only publish your own articles')
-    }
+    if (!article) throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
+    if (article.authorId !== userId) throw new ArticleError('FORBIDDEN', 'You can only publish your own articles')
     if (article.status === 'published') {
       throw new AppError('ALREADY_PUBLISHED', 409, 'Article is already published')
     }

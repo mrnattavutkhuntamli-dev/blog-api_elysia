@@ -1,3 +1,8 @@
+
+CREATE SCHEMA IF NOT EXISTS public;
+GRANT ALL ON SCHEMA public TO CURRENT_USER;
+GRANT ALL ON SCHEMA public TO public;
+
 CREATE TYPE "public"."role" AS ENUM('reader', 'author', 'admin');--> statement-breakpoint
 CREATE TYPE "public"."article_status" AS ENUM('draft', 'published', 'archived');--> statement-breakpoint
 CREATE TABLE "article_tags" (

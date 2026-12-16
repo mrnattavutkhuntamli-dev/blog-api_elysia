@@ -6,6 +6,12 @@ export const createArticleBodySchema = t.Object({
   excerpt: t.Optional(t.String({ maxLength: 500 })),
   slug: t.Optional(t.String({ minLength: 1, maxLength: 120 })),
   categoryId: t.Optional(t.String({ format: 'uuid' })),
+  coverImageUrl: t.Optional(t.String({ maxLength: 500 })),
+  coverImageAlt: t.Optional(t.String({ maxLength: 200 })),
+  coverImageCredit: t.Optional(t.String({ maxLength: 200 })),
+  thumbnailUrl: t.Optional(t.String({ maxLength: 500 })),
+  isFeatured: t.Optional(t.Boolean()),
+  featuredUntil: t.Optional(t.String({ format: 'date-time' })),
 })
 
 export const updateArticleBodySchema = t.Object({
@@ -13,6 +19,12 @@ export const updateArticleBodySchema = t.Object({
   content: t.Optional(t.String({ minLength: 1 })),
   excerpt: t.Optional(t.String({ maxLength: 500 })),
   categoryId: t.Optional(t.String({ format: 'uuid' })),
+  coverImageUrl: t.Optional(t.String({ maxLength: 500 })),
+  coverImageAlt: t.Optional(t.String({ maxLength: 200 })),
+  coverImageCredit: t.Optional(t.String({ maxLength: 200 })),
+  thumbnailUrl: t.Optional(t.String({ maxLength: 500 })),
+  isFeatured: t.Optional(t.Boolean()),
+  featuredUntil: t.Optional(t.Nullable(t.String({ format: 'date-time' }))),
 })
 
 export const listArticlesQuerySchema = t.Object({
@@ -22,6 +34,11 @@ export const listArticlesQuerySchema = t.Object({
   category: t.Optional(t.String()),
   tag: t.Optional(t.String()),
   q: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+})
+
+export const featuredQuerySchema = t.Object({
+  limit: t.Optional(t.String()),
+  category: t.Optional(t.String()),
 })
 
 export const articleIdParamSchema = t.Object({
@@ -38,6 +55,12 @@ export type CreateArticleBody = {
   excerpt?: string
   slug?: string
   categoryId?: string
+  coverImageUrl?: string
+  coverImageAlt?: string
+  coverImageCredit?: string
+  thumbnailUrl?: string
+  isFeatured?: boolean
+  featuredUntil?: string
 }
 
 export type UpdateArticleBody = {
@@ -45,6 +68,12 @@ export type UpdateArticleBody = {
   content?: string
   excerpt?: string
   categoryId?: string
+  coverImageUrl?: string
+  coverImageAlt?: string
+  coverImageCredit?: string
+  thumbnailUrl?: string
+  isFeatured?: boolean
+  featuredUntil?: string | null
 }
 
 export type ListArticlesQuery = {
@@ -54,4 +83,9 @@ export type ListArticlesQuery = {
   category?: string
   tag?: string
   q?: string
+}
+
+export type FeaturedQuery = {
+  limit?: string
+  category?: string
 }

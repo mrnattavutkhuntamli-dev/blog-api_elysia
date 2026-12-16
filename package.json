@@ -11,6 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:drop": "drizzle-kit drop",
     "db:studio": "drizzle-kit studio",
+    "seed": "bun run scripts/seed.ts",
     "test": "bun test"
   },
   "devDependencies": {
@@ -24,8 +25,10 @@
     "@elysiajs/cors": "^1.4.3",
     "@elysiajs/jwt": "^1.4.2",
     "@elysiajs/swagger": "^1.3.1",
+    "@imagekit/nodejs": "^7.15.0",
     "@neondatabase/serverless": "^1.2.2",
     "drizzle-orm": "^0.45.4",
-    "elysia": "^1.4.32"
+    "elysia": "^1.4.32",
+    "imagekit": "^6.0.0"
   }
 }

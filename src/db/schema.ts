@@ -71,6 +71,10 @@ export const articles = pgTable(
   'articles',
   {
     id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    coverImageUrl: text('cover_image_url'),        // URL ภาพปก
+    coverImageAlt: text('cover_image_alt'),        // ข้อความ alt
+    coverImageCredit: text('cover_image_credit'),  // เครดิตภาพ
+    thumbnailUrl: text('thumbnail_url'),           // URL ภาพขนาดย่อ
     slug: text('slug').notNull().unique(),
     title: text('title').notNull(),
     content: text('content').notNull(),
@@ -80,6 +84,8 @@ export const articles = pgTable(
     categoryId: uuid('category_id').references(() => categories.id),
     viewCount: integer('view_count').default(0).notNull(),
     publishedAt: timestamp('published_at'),
+    isFeatured: boolean('is_featured').default(false).notNull(),
+    featuredUntil: timestamp('featured_until'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
@@ -88,6 +94,7 @@ export const articles = pgTable(
     categoryIdx: index('articles_category_id_idx').on(table.categoryId),
     statusIdx: index('articles_status_idx').on(table.status),
     publishedIdx: index('articles_published_idx').on(table.publishedAt),
+    featuredIdx: index('articles_featured_idx').on(table.isFeatured),
   })
 )
 
