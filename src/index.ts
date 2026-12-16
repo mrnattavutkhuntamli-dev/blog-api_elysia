@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { db } from './db'
 import { errorHandler } from './plugins/error-handler'
 import { authRoutes } from './routes/auth.routes'
-
+import { articleRoutes } from './routes/article.routes'
 export const app = new Elysia()
   .use(errorHandler)   // ← ต้องมาก่อนทุกอย่าง
   .use(cors())
@@ -26,7 +26,7 @@ export const app = new Elysia()
     }
   })
   .use(authRoutes)
-
+  .use(articleRoutes)
 
 if (import.meta.main) {
   const port = Number(process.env.PORT) || 3000
