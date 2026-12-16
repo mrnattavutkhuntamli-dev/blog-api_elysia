@@ -10,7 +10,8 @@ import {
   commentRoutes,
   adminCommentRoutes,
 } from './routes/comment.routes'
-
+import { tagRoutes, articleTagRoutes } from './routes/tag.routes'
+import { categoryRoutes } from './routes/category.routes'
 
 export const app = new Elysia()
   .use(errorHandler)   // ← ต้องมาก่อนทุกอย่าง
@@ -37,7 +38,9 @@ export const app = new Elysia()
   .use(articleCommentRoutes)
   .use(commentRoutes)
   .use(adminCommentRoutes)
-
+  .use(tagRoutes)
+  .use(articleTagRoutes)
+  .use(categoryRoutes)
 if (import.meta.main) {
   const port = Number(process.env.PORT) || 3000
   app.listen(port)

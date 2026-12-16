@@ -39,75 +39,57 @@ describe('Comments — Phase 3', () => {
   let tokenB = ''
   let tokenAdmin = ''
   let userAId = ''
-  let articleId = ''
   let articleSlug = ''
 
   beforeAll(async () => {
-    // User A
     const emailA = uniqueEmail()
-    await req(
-      '/auth/register',
-      jsonBody('POST', { email: emailA, password: PASSWORD, name: 'User A' })
-    )
-    const loginA = await req(
-      '/auth/login',
-      jsonBody('POST', { email: emailA, password: PASSWORD })
-    )
-    const dataA = (await loginA.json()) as {
-      accessToken: string
-      user: AuthUser
-    }
+    const emailB = uniqueEmail()
+    const emailAdmin = uniqueEmail()
+
+    await Promise.all([
+      req('/auth/register', jsonBody('POST', { email: emailA, password: PASSWORD, name: 'User A' })),
+      req('/auth/register', jsonBody('POST', { email: emailB, password: PASSWORD, name: 'User B' })),
+      req('/auth/register', jsonBody('POST', { email: emailAdmin, password: PASSWORD, name: 'Admin' })),
+    ])
+
+    const regAdmin = await req('/auth/login', jsonBody('POST', { email: emailAdmin, password: PASSWORD }))
+    const regAdminData = (await regAdmin.json()) as { user: AuthUser }
+    await db.update(users).set({ role: 'admin' }).where(eq(users.id, regAdminData.user.id))
+
+    const [loginA, loginB, loginAdmin] = await Promise.all([
+      req('/auth/login', jsonBody('POST', { email: emailA, password: PASSWORD })),
+      req('/auth/login', jsonBody('POST', { email: emailB, password: PASSWORD })),
+      req('/auth/login', jsonBody('POST', { email: emailAdmin, password: PASSWORD })),
+    ])
+
+    const dataA = (await loginA.json()) as { accessToken: string; user: AuthUser }
+    const dataB = (await loginB.json()) as { accessToken: string }
+    const dataAdmin = (await loginAdmin.json()) as { accessToken: string }
+
     tokenA = dataA.accessToken
+    tokenB = dataB.accessToken
+    tokenAdmin = dataAdmin.accessToken
     userAId = dataA.user.id
 
-    // User B
-    const emailB = uniqueEmail()
-    await req(
-      '/auth/register',
-      jsonBody('POST', { email: emailB, password: PASSWORD, name: 'User B' })
-    )
-    const loginB = await req(
-      '/auth/login',
-      jsonBody('POST', { email: emailB, password: PASSWORD })
-    )
-    const dataB = (await loginB.json()) as { accessToken: string }
-    tokenB = dataB.accessToken
-
-    // Admin
-    const emailAdmin = uniqueEmail()
-    const regAdmin = await req(
-      '/auth/register',
-      jsonBody('POST', { email: emailAdmin, password: PASSWORD, name: 'Admin' })
-    )
-    const regAdminData = (await regAdmin.json()) as { user: AuthUser }
-    await db
-      .update(users)
-      .set({ role: 'admin' })
-      .where(eq(users.id, regAdminData.user.id))
-    const loginAdmin = await req(
-      '/auth/login',
-      jsonBody('POST', { email: emailAdmin, password: PASSWORD })
-    )
-    const dataAdmin = (await loginAdmin.json()) as { accessToken: string }
-    tokenAdmin = dataAdmin.accessToken
-
-    // Article + publish
+    const uniqueSlug = `comment-article-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const createRes = await req(
       '/articles',
       jsonBody(
         'POST',
-        { title: 'Article for Comments', content: 'Content here' },
+        { title: 'Article for Comments', content: 'Content here', slug: uniqueSlug },
         { Authorization: `Bearer ${tokenA}` }
       )
     )
     const created = (await createRes.json()) as { article: Article }
-    articleId = created.article.id
     articleSlug = created.article.slug
 
-    await req(`/articles/${articleId}/publish`, {
+    const pubRes = await req(`/articles/${articleSlug}/publish`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${tokenA}` },
     })
+    if (pubRes.status !== 200) {
+      throw new Error(`Failed to publish test article: ${pubRes.status}`)
+    }
   }, 30_000)
 
   it('GET /articles/:slug/comments → empty array', async () => {
@@ -128,11 +110,7 @@ describe('Comments — Phase 3', () => {
   it('POST comment → 201', async () => {
     const res = await req(
       `/articles/${articleSlug}/comments`,
-      jsonBody(
-        'POST',
-        { content: 'First comment!' },
-        { Authorization: `Bearer ${tokenB}` }
-      )
+      jsonBody('POST', { content: 'First comment!' }, { Authorization: `Bearer ${tokenB}` })
     )
     expect(res.status).toBe(201)
     const data = (await res.json()) as { comment: Comment }
@@ -144,23 +122,19 @@ describe('Comments — Phase 3', () => {
   it('POST reply with parentId → nested in list', async () => {
     const listRes = await req(`/articles/${articleSlug}/comments`)
     const list = (await listRes.json()) as { comments: Comment[] }
-    const parentId = list.comments[0].id
+    const parentId = list.comments[0]!.id
 
     const replyRes = await req(
       `/articles/${articleSlug}/comments`,
-      jsonBody(
-        'POST',
-        { content: 'Reply to first!', parentId },
-        { Authorization: `Bearer ${tokenA}` }
-      )
+      jsonBody('POST', { content: 'Reply to first!', parentId }, { Authorization: `Bearer ${tokenA}` })
     )
     expect(replyRes.status).toBe(201)
 
     const listRes2 = await req(`/articles/${articleSlug}/comments`)
     const list2 = (await listRes2.json()) as { comments: Comment[] }
     expect(list2.comments.length).toBe(1)
-    expect(list2.comments[0].replies?.length).toBe(1)
-    expect(list2.comments[0].replies?.[0].content).toBe('Reply to first!')
+    expect(list2.comments[0]!.replies?.length).toBe(1)
+    expect(list2.comments[0]!.replies?.[0]!.content).toBe('Reply to first!')
   })
 
   it('POST reply to non-existent parent → 400', async () => {
@@ -168,10 +142,7 @@ describe('Comments — Phase 3', () => {
       `/articles/${articleSlug}/comments`,
       jsonBody(
         'POST',
-        {
-          content: 'Orphan reply',
-          parentId: '00000000-0000-0000-0000-000000000000',
-        },
+        { content: 'Orphan reply', parentId: '00000000-0000-0000-0000-000000000000' },
         { Authorization: `Bearer ${tokenB}` }
       )
     )
@@ -181,23 +152,16 @@ describe('Comments — Phase 3', () => {
   })
 
   it('POST comment to non-published article → 404', async () => {
+    const draftSlug = `draft-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const draftRes = await req(
       '/articles',
-      jsonBody(
-        'POST',
-        { title: 'Draft Article', content: 'x' },
-        { Authorization: `Bearer ${tokenA}` }
-      )
+      jsonBody('POST', { title: 'Draft Article', content: 'x', slug: draftSlug }, { Authorization: `Bearer ${tokenA}` })
     )
     const draft = (await draftRes.json()) as { article: Article }
 
     const res = await req(
       `/articles/${draft.article.slug}/comments`,
-      jsonBody(
-        'POST',
-        { content: 'Should fail' },
-        { Authorization: `Bearer ${tokenB}` }
-      )
+      jsonBody('POST', { content: 'Should fail' }, { Authorization: `Bearer ${tokenB}` })
     )
     expect(res.status).toBe(404)
   })
@@ -205,11 +169,7 @@ describe('Comments — Phase 3', () => {
   it('DELETE own comment → 200', async () => {
     const createRes = await req(
       `/articles/${articleSlug}/comments`,
-      jsonBody(
-        'POST',
-        { content: 'To be deleted' },
-        { Authorization: `Bearer ${tokenB}` }
-      )
+      jsonBody('POST', { content: 'To be deleted' }, { Authorization: `Bearer ${tokenB}` })
     )
     const created = (await createRes.json()) as { comment: Comment }
 
@@ -223,11 +183,7 @@ describe('Comments — Phase 3', () => {
   it('DELETE other user comment → 403', async () => {
     const createRes = await req(
       `/articles/${articleSlug}/comments`,
-      jsonBody(
-        'POST',
-        { content: 'Owned by B' },
-        { Authorization: `Bearer ${tokenB}` }
-      )
+      jsonBody('POST', { content: 'Owned by B' }, { Authorization: `Bearer ${tokenB}` })
     )
     const created = (await createRes.json()) as { comment: Comment }
 
@@ -254,15 +210,11 @@ describe('Comments — Phase 3', () => {
   it('PATCH /admin/comments/:id/hide without admin → 403', async () => {
     const listRes = await req(`/articles/${articleSlug}/comments`)
     const list = (await listRes.json()) as { comments: Comment[] }
-    const commentId = list.comments[0].id
+    const commentId = list.comments[0]!.id
 
     const res = await req(
       `/admin/comments/${commentId}/hide`,
-      jsonBody(
-        'PATCH',
-        { hidden: true },
-        { Authorization: `Bearer ${tokenB}` }
-      )
+      jsonBody('PATCH', { hidden: true }, { Authorization: `Bearer ${tokenB}` })
     )
     expect(res.status).toBe(403)
   })
@@ -270,15 +222,11 @@ describe('Comments — Phase 3', () => {
   it('PATCH /admin/comments/:id/hide by admin → 200', async () => {
     const listRes = await req(`/articles/${articleSlug}/comments`)
     const list = (await listRes.json()) as { comments: Comment[] }
-    const commentId = list.comments[0].id
+    const commentId = list.comments[0]!.id
 
     const res = await req(
       `/admin/comments/${commentId}/hide`,
-      jsonBody(
-        'PATCH',
-        { hidden: true },
-        { Authorization: `Bearer ${tokenAdmin}` }
-      )
+      jsonBody('PATCH', { hidden: true }, { Authorization: `Bearer ${tokenAdmin}` })
     )
     expect(res.status).toBe(200)
     const data = (await res.json()) as { comment: Comment }
@@ -297,7 +245,7 @@ describe('Comments — Phase 3', () => {
     })
     const data = (await res.json()) as { comments: Comment[] }
     expect(data.comments.length).toBeGreaterThan(0)
-    expect(data.comments[0].isHidden).toBe(true)
+    expect(data.comments[0]!.isHidden).toBe(true)
   })
 
   it('reply to hidden comment → 400', async () => {
@@ -305,15 +253,11 @@ describe('Comments — Phase 3', () => {
       headers: { Authorization: `Bearer ${tokenAdmin}` },
     })
     const list = (await listRes.json()) as { comments: Comment[] }
-    const hiddenId = list.comments[0].id
+    const hiddenId = list.comments[0]!.id
 
     const res = await req(
       `/articles/${articleSlug}/comments`,
-      jsonBody(
-        'POST',
-        { content: 'Reply to hidden', parentId: hiddenId },
-        { Authorization: `Bearer ${tokenB}` }
-      )
+      jsonBody('POST', { content: 'Reply to hidden', parentId: hiddenId }, { Authorization: `Bearer ${tokenB}` })
     )
     expect(res.status).toBe(400)
     const data = (await res.json()) as { code: string }

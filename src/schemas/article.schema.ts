@@ -18,9 +18,10 @@ export const updateArticleBodySchema = t.Object({
 export const listArticlesQuerySchema = t.Object({
   page: t.Optional(t.String()),
   limit: t.Optional(t.String()),
-  author: t.Optional(t.String()),      // authorId (uuid)
-  category: t.Optional(t.String()),    // category slug
-  tag: t.Optional(t.String()),         // tag slug (Phase 4)
+  author: t.Optional(t.String()),
+  category: t.Optional(t.String()),
+  tag: t.Optional(t.String()),
+  q: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
 })
 
 export const articleIdParamSchema = t.Object({
@@ -31,6 +32,26 @@ export const slugParamSchema = t.Object({
   slug: t.String({ minLength: 1 }),
 })
 
-export type CreateArticleBody = typeof createArticleBodySchema.static
-export type UpdateArticleBody = typeof updateArticleBodySchema.static
-export type ListArticlesQuery = typeof listArticlesQuerySchema.static
+export type CreateArticleBody = {
+  title: string
+  content: string
+  excerpt?: string
+  slug?: string
+  categoryId?: string
+}
+
+export type UpdateArticleBody = {
+  title?: string
+  content?: string
+  excerpt?: string
+  categoryId?: string
+}
+
+export type ListArticlesQuery = {
+  page?: string
+  limit?: string
+  author?: string
+  category?: string
+  tag?: string
+  q?: string
+}

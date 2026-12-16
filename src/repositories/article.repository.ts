@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { articles, categories, users } from '../db/schema'
 
@@ -20,7 +20,6 @@ export type ArticleWithAuthor = {
 }
 
 export const articleRepository = {
-  /** หา slug ว่ามีอยู่แล้วหรือไม่ */
   async slugExists(slug: string): Promise<boolean> {
     const [row] = await db
       .select({ id: articles.id })
@@ -30,7 +29,6 @@ export const articleRepository = {
     return !!row
   },
 
-  /** หา article จาก id (คืนเต็มรวม content) */
   async findById(id: string) {
     const [row] = await db
       .select()
@@ -40,7 +38,16 @@ export const articleRepository = {
     return row ?? null
   },
 
-  /** หา article จาก slug — เฉพาะ published (สำหรับ public) */
+  /** หา article จาก slug (ทุก status — ใช้ตอน update/archive/publish) */
+  async findBySlugAnyStatus(slug: string) {
+    const [row] = await db
+      .select()
+      .from(articles)
+      .where(eq(articles.slug, slug))
+      .limit(1)
+    return row ?? null
+  },
+
   async findPublishedBySlug(slug: string) {
     const [row] = await db
       .select({
@@ -68,16 +75,27 @@ export const articleRepository = {
     return row ?? null
   },
 
-  /** list บทความ published + pagination + filter */
   async listPublished(params: {
     limit: number
     offset: number
     authorId?: string
     categoryId?: string
+    q?: string
   }): Promise<ArticleWithAuthor[]> {
-    const conditions = [eq(articles.status, 'published')]
-    if (params.authorId) conditions.push(eq(articles.authorId, params.authorId))
-    if (params.categoryId) conditions.push(eq(articles.categoryId, params.categoryId))
+    const conditions: any[] = [eq(articles.status, 'published')]
+
+    if (params.authorId) {
+      conditions.push(eq(articles.authorId, params.authorId))
+    }
+    if (params.categoryId) {
+      conditions.push(eq(articles.categoryId, params.categoryId))
+    }
+    if (params.q) {
+      const like = `%${params.q}%`
+      conditions.push(
+        or(ilike(articles.title, like), ilike(articles.content, like))
+      )
+    }
 
     return db
       .select({
@@ -105,20 +123,27 @@ export const articleRepository = {
       .offset(params.offset)
   },
 
-  /** นับ total สำหรับ pagination */
-  async countPublished(params: { authorId?: string; categoryId?: string }): Promise<number> {
-    const conditions = [eq(articles.status, 'published')]
-    if (params.authorId) conditions.push(eq(articles.authorId, params.authorId))
-    if (params.categoryId) conditions.push(eq(articles.categoryId, params.categoryId))
+  async countPublished(params: {
+    authorId?: string
+    categoryId?: string
+  }): Promise<number> {
+    const conditions: any[] = [eq(articles.status, 'published')]
+
+    if (params.authorId) {
+      conditions.push(eq(articles.authorId, params.authorId))
+    }
+    if (params.categoryId) {
+      conditions.push(eq(articles.categoryId, params.categoryId))
+    }
 
     const [row] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(articles)
       .where(and(...conditions))
+
     return row?.count ?? 0
   },
 
-  /** สร้างบทความใหม่ */
   async create(data: {
     title: string
     content: string
@@ -139,10 +164,10 @@ export const articleRepository = {
         status: 'draft',
       })
       .returning()
+
     return row
   },
 
-  /** update บทความ (ไม่แตะ status / publishedAt) */
   async update(
     id: string,
     data: {
@@ -157,20 +182,20 @@ export const articleRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(articles.id, id))
       .returning()
+
     return row ?? null
   },
 
-  /** soft delete → archived */
   async archive(id: string) {
     const [row] = await db
       .update(articles)
       .set({ status: 'archived', updatedAt: new Date() })
       .where(eq(articles.id, id))
       .returning()
+
     return row ?? null
   },
 
-  /** publish → published + publishedAt */
   async publish(id: string) {
     const [row] = await db
       .update(articles)
@@ -181,6 +206,7 @@ export const articleRepository = {
       })
       .where(eq(articles.id, id))
       .returning()
+
     return row ?? null
   },
 }

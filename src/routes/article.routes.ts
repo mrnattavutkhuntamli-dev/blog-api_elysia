@@ -4,14 +4,13 @@ import {
   createArticleBodySchema,
   updateArticleBodySchema,
   listArticlesQuerySchema,
-  articleIdParamSchema,
   slugParamSchema,
 } from '../schemas/article.schema'
 import { articleService } from '../services/article.service'
 import { recordArticleView } from '../utils/record-view'
 
 export const articleRoutes = new Elysia({ prefix: '/articles' })
-  .use(authPlugin) // optional auth — user = null ถ้าไม่ login
+  .use(authPlugin)
 
   // ---------- GET /articles ----------
   .get(
@@ -22,14 +21,13 @@ export const articleRoutes = new Elysia({ prefix: '/articles' })
     { query: listArticlesQuerySchema }
   )
 
-  // ---------- GET /articles/:slug (public + record view) ----------
+  // ---------- GET /articles/:slug ----------
   .get(
     '/:slug',
     async (ctx) => {
       const { params, user } = ctx as any
       const article = await articleService.getPublishedBySlug(params.slug)
 
-      // บันทึก view log (anonymous ได้)
       await recordArticleView(ctx, article.id, {
         userId: user?.sub ?? null,
       })
@@ -39,7 +37,7 @@ export const articleRoutes = new Elysia({ prefix: '/articles' })
     { params: slugParamSchema }
   )
 
-  // ---------- POST /articles (protected) ----------
+  // ---------- Protected ----------
   .group('', (app) =>
     app
       .use(requireAuth)
@@ -51,37 +49,41 @@ export const articleRoutes = new Elysia({ prefix: '/articles' })
         },
         { body: createArticleBodySchema }
       )
-
-      // ---------- PATCH /articles/:id ----------
       .patch(
-        '/:id',
+        '/:slug',
         async ({ params, body, user }) => {
-          const article = await articleService.update(params.id, user!.sub, body)
+          const article = await articleService.updateBySlug(
+            params.slug,
+            user!.sub,
+            body
+          )
           return { article }
         },
         {
-          params: articleIdParamSchema,
+          params: slugParamSchema,
           body: updateArticleBodySchema,
         }
       )
-
-      // ---------- DELETE /articles/:id (soft delete) ----------
       .delete(
-        '/:id',
+        '/:slug',
         async ({ params, user }) => {
-          const article = await articleService.archive(params.id, user!.sub)
+          const article = await articleService.archiveBySlug(
+            params.slug,
+            user!.sub
+          )
           return { message: 'Article archived', article }
         },
-        { params: articleIdParamSchema }
+        { params: slugParamSchema }
       )
-
-      // ---------- PATCH /articles/:id/publish ----------
       .patch(
-        '/:id/publish',
+        '/:slug/publish',
         async ({ params, user }) => {
-          const article = await articleService.publish(params.id, user!.sub)
+          const article = await articleService.publishBySlug(
+            params.slug,
+            user!.sub
+          )
           return { article }
         },
-        { params: articleIdParamSchema }
+        { params: slugParamSchema }
       )
   )

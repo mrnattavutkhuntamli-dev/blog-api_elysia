@@ -9,4 +9,8 @@ export const commentIdParamSchema = t.Object({
   id: t.String({ format: 'uuid' }),
 })
 
-export type CreateCommentBody = typeof createCommentBodySchema.static
+// Manual type
+export type CreateCommentBody = {
+  content: string
+  parentId?: string
+}

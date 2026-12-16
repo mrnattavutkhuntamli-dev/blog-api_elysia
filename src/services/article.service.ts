@@ -5,6 +5,8 @@ import type {
   ListArticlesQuery,
 } from '../schemas/article.schema'
 import { articleRepository } from '../repositories/article.repository'
+import { tagRepository } from '../repositories/tag.repository'
+import { categoryRepository } from '../repositories/category.repository'
 import { uniqueSlug } from '../utils/slugify'
 
 export class ArticleError extends AppError {
@@ -27,24 +29,59 @@ export class ArticleError extends AppError {
 }
 
 export const articleService = {
-  /** list public — เฉพาะ published */
   async listPublished(query: ListArticlesQuery) {
     const page = Math.max(1, Number(query.page) || 1)
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 10))
     const offset = (page - 1) * limit
 
-    const [items, total] = await Promise.all([
-      articleRepository.listPublished({
-        limit,
-        offset,
+    let articleIdsByTag: Set<string> | undefined
+    if (query.tag) {
+      const ids = await tagRepository.findArticleIdsByTagSlug(query.tag)
+      if (ids.length === 0) {
+        return {
+          data: [],
+          pagination: { page, limit, total: 0, totalPages: 0 },
+        }
+      }
+      articleIdsByTag = new Set(ids)
+    }
+
+    let categoryId: string | undefined
+    if (query.category) {
+      const cat = await categoryRepository.findBySlug(query.category)
+      if (!cat) {
+        return {
+          data: [],
+          pagination: { page, limit, total: 0, totalPages: 0 },
+        }
+      }
+      categoryId = cat.id
+    }
+
+    const rawItems = await articleRepository.listPublished({
+      limit: articleIdsByTag ? 1000 : limit,
+      offset: articleIdsByTag ? 0 : offset,
+      authorId: query.author,
+      categoryId,
+      q: query.q,
+    })
+
+    let items = rawItems
+    if (articleIdsByTag) {
+      items = rawItems.filter((a) => articleIdsByTag!.has(a.id))
+      const start = offset
+      items = items.slice(start, start + limit)
+    }
+
+    let total: number
+    if (articleIdsByTag) {
+      total = rawItems.filter((a) => articleIdsByTag!.has(a.id)).length
+    } else {
+      total = await articleRepository.countPublished({
         authorId: query.author,
-        categoryId: query.category, // หมายเหตุ: Phase 4 จะ map slug → id
-      }),
-      articleRepository.countPublished({
-        authorId: query.author,
-        categoryId: query.category,
-      }),
-    ])
+        categoryId,
+      })
+    }
 
     return {
       data: items,
@@ -57,7 +94,6 @@ export const articleService = {
     }
   },
 
-  /** อ่านรายละเอียด (published only) — คืน article หรือ throw */
   async getPublishedBySlug(slug: string) {
     const article = await articleRepository.findPublishedBySlug(slug)
     if (!article) {
@@ -66,22 +102,17 @@ export const articleService = {
     return article
   },
 
-  /** สร้างบทความใหม่ (draft) */
   async create(userId: string, input: CreateArticleBody) {
-    // 1. สร้าง slug (จากที่ส่งมา หรือ auto จาก title)
     let slug: string
     if (input.slug) {
-      // ถ้า user ส่ง slug มาเอง → ต้องไม่ซ้ำ
       if (await articleRepository.slugExists(input.slug)) {
         throw new ArticleError('SLUG_TAKEN', 'Slug already exists')
       }
       slug = input.slug
     } else {
-      // auto-generate + unique
       slug = await uniqueSlug(input.title, articleRepository.slugExists)
     }
 
-    // 2. insert
     return articleRepository.create({
       title: input.title,
       content: input.content,
@@ -92,33 +123,33 @@ export const articleService = {
     })
   },
 
-  /** แก้ไข (ต้องเป็นเจ้าของ) */
-  async update(articleId: string, userId: string, input: UpdateArticleBody) {
-    const article = await articleRepository.findById(articleId)
+  /** ★ update by slug */
+  async updateBySlug(slug: string, userId: string, input: UpdateArticleBody) {
+    const article = await articleRepository.findBySlugAnyStatus(slug)
     if (!article) {
       throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
     }
     if (article.authorId !== userId) {
       throw new ArticleError('FORBIDDEN', 'You can only edit your own articles')
     }
-    return articleRepository.update(articleId, input)
+    return articleRepository.update(article.id, input)
   },
 
-  /** soft delete (ต้องเป็นเจ้าของ) */
-  async archive(articleId: string, userId: string) {
-    const article = await articleRepository.findById(articleId)
+  /** ★ archive by slug */
+  async archiveBySlug(slug: string, userId: string) {
+    const article = await articleRepository.findBySlugAnyStatus(slug)
     if (!article) {
       throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
     }
     if (article.authorId !== userId) {
       throw new ArticleError('FORBIDDEN', 'You can only delete your own articles')
     }
-    return articleRepository.archive(articleId)
+    return articleRepository.archive(article.id)
   },
 
-  /** publish (ต้องเป็นเจ้าของ) */
-  async publish(articleId: string, userId: string) {
-    const article = await articleRepository.findById(articleId)
+  /** ★ publish by slug */
+  async publishBySlug(slug: string, userId: string) {
+    const article = await articleRepository.findBySlugAnyStatus(slug)
     if (!article) {
       throw new ArticleError('ARTICLE_NOT_FOUND', 'Article not found')
     }
@@ -128,6 +159,6 @@ export const articleService = {
     if (article.status === 'published') {
       throw new AppError('ALREADY_PUBLISHED', 409, 'Article is already published')
     }
-    return articleRepository.publish(articleId)
+    return articleRepository.publish(article.id)
   },
 }
