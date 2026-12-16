@@ -181,6 +181,51 @@ export const auditLogs = pgTable(
 )
 
 // ------------------------------
+//  9. Refresh Tokens Table
+// ------------------------------
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    tokenHash: text('token_hash').notNull().unique(), // SHA-256 hash ของ refresh token
+    expiresAt: timestamp('expires_at').notNull(),
+    revokedAt: timestamp('revoked_at'),
+    replacedBy: uuid('replaced_by'), // token ใหม่ที่ใช้แทน
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdx: index('refresh_tokens_user_idx').on(table.userId),
+    expiresIdx: index('refresh_tokens_expires_idx').on(table.expiresAt),
+  })
+)
+
+// ------------------------------
+//  10. Token Blacklist Table
+// ------------------------------
+export const tokenBlacklist = pgTable(
+  'token_blacklist',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    tokenHash: text('token_hash').notNull().unique(), // SHA-256 hash ของ access token
+    userId: uuid('user_id').references(() => users.id),
+    expiresAt: timestamp('expires_at').notNull(), // TTL — ลบได้หลังหมดอายุ
+    reason: text('reason'), // 'logout' | 'logout-all' | 'admin'
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    tokenIdx: index('token_blacklist_token_idx').on(table.tokenHash),
+    expiresIdx: index('token_blacklist_expires_idx').on(table.expiresAt),
+  })
+)
+
+
+
+// ------------------------------
 //  Relations
 // ------------------------------
 export const usersRelations = relations(users, ({ many }) => ({
@@ -246,6 +291,16 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   }),
 }))
 
+export const refreshTokensRelations = relations(refreshTokens, ({ one }) => ({
+  user: one(users, { fields: [refreshTokens.userId], references: [users.id] }),
+}))
+
+export const tokenBlacklistRelations = relations(tokenBlacklist, ({ one }) => ({
+  user: one(users, { fields: [tokenBlacklist.userId], references: [users.id] }),
+}))
+
+
+
 // ------------------------------
 //  Types
 // ------------------------------
@@ -260,3 +315,6 @@ export type ArticleView = typeof articleViews.$inferSelect
 export type NewArticleView = typeof articleViews.$inferInsert
 export type AuditLog = typeof auditLogs.$inferSelect
 export type NewAuditLog = typeof auditLogs.$inferInsert
+export type RefreshToken = typeof refreshTokens.$inferSelect
+export type NewRefreshToken = typeof refreshTokens.$inferInsert
+export type TokenBlacklist = typeof tokenBlacklist.$inferSelect

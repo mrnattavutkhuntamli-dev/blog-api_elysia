@@ -19,6 +19,7 @@ import { categoryRoutes } from './routes/category.routes'
 import { mediaRoutes } from './routes/media.routes'
 import { adminRoutes } from './routes/admin.routes'
 import { analyticsRoutes } from './routes/analytics.routes'
+import { userRoutes } from './routes/user.routes'
 
 const isProd = process.env.NODE_ENV === 'production'
 
@@ -58,6 +59,7 @@ export const app = new Elysia()
   })
 
   .use(authRoutes)
+  .use(userRoutes)
   .use(articleRoutes)
   .use(articleCommentRoutes)
   .use(commentRoutes)
@@ -68,6 +70,7 @@ export const app = new Elysia()
   .use(mediaRoutes)
   .use(adminRoutes)
   .use(analyticsRoutes)
+
 if (import.meta.main) {
   const port = Number(process.env.PORT) || 3000
   app.listen(port)

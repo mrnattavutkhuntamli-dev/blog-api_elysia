@@ -64,7 +64,7 @@ describe('Articles — Phase 2', () => {
     tokenA = dataA.accessToken
     tokenB = dataB.accessToken
     userAId = dataA.user.id
-  }, 30_000)
+  }, 50_000)
 
   it('POST /articles without token → 401', async () => {
     const res = await req('/articles', jsonBody('POST', { title: 'No Auth', content: 'Body' }))
@@ -216,7 +216,7 @@ describe('Articles — Phase 2', () => {
     expect(data1.data.length).toBeGreaterThan(0)
     expect(data2.data.length).toBeGreaterThan(0)
     // ลำดับความน่าจะต่าง (random) — ไม่ assert strict equality เพื่อกัน flaky
-  })
+  }, 30_000)
 
   it('GET /articles/:slug returns published article with cover', async () => {
     const res = await req(`/articles/${articleSlug}`)

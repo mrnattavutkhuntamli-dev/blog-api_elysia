@@ -1,5 +1,7 @@
 import { Elysia } from 'elysia'
 import { jwt } from '@elysiajs/jwt'
+import { createHash } from 'crypto'
+import { tokenBlacklistRepository } from '../repositories/token-blacklist.repository'
 
 export type AuthUser = {
   sub: string
@@ -10,17 +12,21 @@ export type AuthUser = {
   exp?: number
 }
 
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
+}
+
 export const authPlugin = new Elysia({ name: 'auth' })
   .use(
     jwt({
       name: 'jwt',
       secret: process.env.JWT_SECRET!,
-      exp: '7d',
+      exp: '15m',   // ★ access token อายุสั้นลง (15 นาที)
     })
   )
   .derive(
     { as: 'scoped' },
-    async ({ jwt, headers }): Promise<{ user: AuthUser | null }> => {
+    async ({ jwt, headers, request }): Promise<{ user: AuthUser | null }> => {
       const authorization = headers['authorization']
       const token = authorization?.startsWith('Bearer ')
         ? authorization.slice(7).trim()
@@ -29,6 +35,11 @@ export const authPlugin = new Elysia({ name: 'auth' })
       if (!token) return { user: null }
 
       try {
+        // ★ ตรวจ blacklist ก่อน
+        const hash = hashToken(token)
+        const blocked = await tokenBlacklistRepository.isBlacklisted(hash)
+        if (blocked) return { user: null }
+
         const payload = await jwt.verify(token)
         if (!payload) return { user: null }
         return { user: payload as AuthUser }
@@ -38,14 +49,11 @@ export const authPlugin = new Elysia({ name: 'auth' })
     }
   )
 
-/**
- * requireAuth — return 401 ตรงๆ ผ่าน onBeforeHandle (ไม่ throw)
- * ทำงานแน่นอนทุก Elysia version
- */
 export const requireAuth = new Elysia({ name: 'require-auth' })
   .use(authPlugin)
-  .onBeforeHandle({ as: 'scoped' }, ({ user, status }) => {
+  .resolve({ as: 'scoped' }, ({ user, status }) => {
     if (!user) {
       return status(401, { error: 'Unauthorized', code: 'UNAUTHORIZED' })
     }
+    return { user }
   })

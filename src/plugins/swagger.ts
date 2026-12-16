@@ -6,20 +6,99 @@ export const swaggerPlugin = swagger({
     info: {
       title: 'Blog API',
       version: '1.0.0',
-      description:
-        'REST API for Blog system — Auth, Articles, Comments, Tags, Categories, Media',
+      description: [
+        'REST API สำหรับระบบ Blog สร้างด้วย **Bun + Elysia + Drizzle ORM + Neon**',
+        '',
+        '## ฟีเจอร์หลัก',
+        '- 🔐 Authentication (JWT + Refresh Token + Logout)',
+        '- 📝 Articles (CRUD, Publish, Featured, Cover Image via ImageKit)',
+        '- 💬 Comments (Nested, Moderation)',
+        '- 🏷️ Tags & Categories (M:N, Hierarchy)',
+        '- 🔍 Search & Filter',
+        '- 🖼️ Media (ImageKit upload auth)',
+        '- 👤 Users (Profile, Password, Activity Logs)',
+        '- 👑 Admin Tools (Users, Comments, Stats, Audit Logs)',
+        '- 📊 Analytics & Reports (Dashboard, Graphs, Export)',
+        '',
+        '## Authentication',
+        'ใช้ header: `Authorization: Bearer <accessToken>`',
+        '',
+        '**Token Lifetimes:**',
+        '- Access Token: **15 นาที**',
+        '- Refresh Token: **7 วัน** (rotate ทุกครั้งที่ refresh)',
+        '',
+        '**Roles:**',
+        '- `reader` — อ่าน + คอมเมนต์',
+        '- `author` — + สร้าง/แก้บทความตัวเอง',
+        '- `admin` — + จัดการทุกอย่าง',
+        '',
+        '**Security Flow:**',
+        '1. `POST /auth/login` → ได้ `accessToken` + `refreshToken`',
+        '2. ใช้ accessToken ใน header',
+        '3. เมื่อหมดอายุ → `POST /auth/refresh` → ได้ token ใหม่ (rotate)',
+        '4. `POST /auth/logout` → revoke refresh + blacklist access',
+        '5. `POST /auth/logout-all` → revoke ทุก refresh token ของ user',
+      ].join('\n'),
+      contact: {
+        name: 'Blog API Support',
+        email: 'support@example.com',
+      },
+      license: {
+        name: 'MIT',
+      },
     },
+    servers: [
+      {
+        url: 'http://localhost:3000',
+        description: 'Development server',
+      },
+      {
+        url: 'https://your-domain.com',
+        description: 'Production server',
+      },
+    ],
     tags: [
-      { name: 'Auth', description: 'Authentication & Users' },
+      {
+        name: 'Auth',
+        description:
+          '🔐 Authentication (register, login, refresh, logout, me, password)',
+      },
+      {
+        name: 'Users',
+        description: '👤 User self-service (profile, activity logs)',
+      },
       {
         name: 'Articles',
-        description:
-          'Article CRUD, publishing, cover image, and featured random carousel',
+        description: '📝 Article CRUD, publishing, featured carousel, cover images',
       },
-      { name: 'Comments', description: 'Nested comments + moderation' },
-      { name: 'Tags', description: 'Article tags (M:N)' },
-      { name: 'Categories', description: 'Categories with hierarchy' },
-      { name: 'Media', description: 'ImageKit upload authentication' },
+      {
+        name: 'Comments',
+        description: '💬 Nested comments + moderation',
+      },
+      {
+        name: 'Tags',
+        description: '🏷️ Article tags (M:N relationship)',
+      },
+      {
+        name: 'Categories',
+        description: '📂 Categories with parent/child hierarchy',
+      },
+      {
+        name: 'Media',
+        description: '🖼️ ImageKit upload authentication (client-side upload)',
+      },
+      {
+        name: 'Admin',
+        description: '👑 Admin tools — users, comments, stats, audit logs',
+      },
+      {
+        name: 'Analytics',
+        description: '📊 Analytics & reports — views timeseries, breakdown, export',
+      },
+      {
+        name: 'System',
+        description: '⚙️ Health check, Swagger docs',
+      },
     ],
     components: {
       securitySchemes: {
@@ -27,6 +106,7 @@ export const swaggerPlugin = swagger({
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
+          description: 'Enter your JWT access token (from POST /auth/login)',
         },
       },
     },
