@@ -1,0 +1,13 @@
+#DATABASE
+
+DATABASE_URL=postgresql://[user]:[password]@[neon_hostname]/[dbname]?sslmode=require
+
+#JWT
+JWT_SECRET=your-super-secret-key-at-least-32-chars
+IMAGEKIT_PUBLIC_KEY=your_public_key
+IMAGEKIT_PRIVATE_KEY=your_private_key
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/your_imagekit_id
+
+#SERVER
+PORT = 4000
+NODE_ENV = development
